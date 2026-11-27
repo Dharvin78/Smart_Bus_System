@@ -15,14 +15,35 @@ from django.utils import timezone
 def get_customer_for_user(user):
     """
     Return the customer record linked to this user ID.
-    Never identify customers by email.
+    Never identify customers by email. Older admin-created accounts may
+    not have a linked record, so create one from the authenticated account.
     """
     if not user.is_authenticated:
         return None
 
-    return Customer.objects.filter(
-        user=user
-    ).first()
+    customer = Customer.objects.filter(user=user).first()
+    if customer:
+        return customer
+
+    profile = getattr(user, "profile", None)
+    if not profile or profile.role != "Customer":
+        return None
+
+    customer, _ = Customer.objects.get_or_create(
+        user=user,
+        defaults={
+            "first_name": user.first_name or user.username,
+            "last_name": user.last_name or "",
+            "email": user.email,
+            "phone": None,
+            "address": "",
+            "city": "",
+            "state": "",
+            "postcode": "",
+            "gender": "",
+        },
+    )
+    return customer
 
 
 def get_driver_for_user(user):

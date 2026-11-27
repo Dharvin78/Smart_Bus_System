@@ -1,7 +1,8 @@
 
 from django import forms
 
-from .models import Fuel
+from apps.drivers.models import Driver
+from .models import Fuel, FuelAssignment
 
 
 class FuelForm(forms.ModelForm):
@@ -13,6 +14,7 @@ class FuelForm(forms.ModelForm):
             "vehicle",
             "fuel_type",
             "refill_date",
+            "refill_time",
             "litres",
             "price_per_litre",
             "fuel_station",
@@ -34,17 +36,22 @@ class FuelForm(forms.ModelForm):
                 "type": "date"
             }),
 
+            "refill_time": forms.TimeInput(attrs={
+                "class": "form-control",
+                "type": "time",
+            }),
+
             "litres": forms.NumberInput(attrs={
                 "class": "form-control",
-                "step": "0.01",
-                "min": "0.01",
+                "step": "0.001",
+                "min": "0.001",
                 "placeholder": "Fuel Litres"
             }),
 
             "price_per_litre": forms.NumberInput(attrs={
                 "class": "form-control",
-                "step": "0.01",
-                "min": "0.01",
+                "step": "0.001",
+                "min": "0.001",
                 "placeholder": "Price Per Litre"
             }),
 
@@ -65,6 +72,11 @@ class FuelForm(forms.ModelForm):
                 "placeholder": "Remarks"
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "vehicle" in self.fields and self.instance.pk and hasattr(self.instance, "assignment"):
+            self.fields["vehicle"].disabled = True
 
     # ==========================================
     # VALIDATE FUEL LITRES
@@ -93,3 +105,50 @@ class FuelForm(forms.ModelForm):
             )
 
         return price
+
+
+class FuelAssignmentForm(forms.ModelForm):
+    assigned_driver = forms.ModelChoiceField(
+        queryset=Driver.objects.filter(user__is_active=True, user__profile__role="Driver")
+        .exclude(status__in=["Leave", "Inactive"]),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    class Meta:
+        model = FuelAssignment
+        fields = ["vehicle", "assigned_driver", "refill_date"]
+        widgets = {
+            "vehicle": forms.Select(attrs={"class": "form-select"}),
+            "refill_date": forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+        }
+
+
+class AdminFuelForm(FuelForm):
+    assigned_driver = forms.ModelChoiceField(
+        queryset=Driver.objects.filter(user__profile__role="Driver").order_by("full_name"),
+        empty_label="Select a driver",
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Driver",
+    )
+    receipt_image = forms.FileField(
+        required=False,
+        label="Receipt image",
+        widget=forms.FileInput(attrs={
+            "class": "form-control",
+            "accept": "image/jpeg,image/png,image/webp",
+        }),
+    )
+    receipt_total = forms.DecimalField(
+        required=False,
+        label="Total paid (RM)",
+        max_digits=10,
+        decimal_places=2,
+        min_value=0.01,
+        widget=forms.NumberInput(attrs={"class": "form-control", "step": "0.01", "min": "0.01"}),
+    )
+
+    class Meta(FuelForm.Meta):
+        fields = [
+            "vehicle", "fuel_type", "refill_date", "refill_time", "assigned_driver",
+            "litres", "price_per_litre", "receipt_total", "fuel_station", "mileage", "remarks",
+        ]

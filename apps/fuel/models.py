@@ -18,6 +18,14 @@ class Fuel(models.Model):
         related_name="fuel_records",
     )
 
+    assigned_driver = models.ForeignKey(
+        "drivers.Driver",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_fuel_records",
+    )
+
     fuel_type = models.CharField(
         max_length=20,
         choices=FUEL_TYPE_CHOICES,
@@ -25,20 +33,24 @@ class Fuel(models.Model):
 
     refill_date = models.DateField()
 
+    refill_time = models.TimeField(null=True, blank=True)
+
     litres = models.DecimalField(
-        max_digits=8,
-        decimal_places=2,
+        max_digits=9,
+        decimal_places=3,
     )
 
     price_per_litre = models.DecimalField(
-        max_digits=8,
-        decimal_places=2,
+        max_digits=9,
+        decimal_places=3,
     )
 
     total_cost = models.DecimalField(
         max_digits=10,
         decimal_places=2,
     )
+
+    receipt_total = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
 
     fuel_station = models.CharField(
         max_length=150,
@@ -67,7 +79,10 @@ class Fuel(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        self.total_cost = self.litres * self.price_per_litre
+        self.total_cost = (
+            self.receipt_total if self.receipt_total is not None
+            else self.litres * self.price_per_litre
+        )
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -75,3 +90,21 @@ class Fuel(models.Model):
             f"{self.vehicle.registration_number} "
             f"- {self.refill_date}"
         )
+
+
+class FuelAssignment(models.Model):
+    booking = models.ForeignKey(
+        "bookings.Booking", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="fuel_assignments",
+    )
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="fuel_assignments")
+    assigned_driver = models.ForeignKey(
+        "drivers.Driver", on_delete=models.SET_NULL, null=True, related_name="fuel_assignments",
+    )
+    refill_date = models.DateField()
+    posted_fuel = models.OneToOneField(
+        Fuel, on_delete=models.RESTRICT, null=True, blank=True, related_name="assignment",
+    )
+
+    class Meta:
+        ordering = ["-refill_date", "-pk"]

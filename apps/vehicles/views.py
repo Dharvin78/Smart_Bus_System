@@ -23,9 +23,7 @@ def vehicle_list(request):
 
     search = request.GET.get("search", "")
 
-    vehicles = Vehicle.objects.all().order_by(
-        "registration_number"
-    )
+    vehicles = Vehicle.objects.all().order_by("-created_at", "-pk")
 
     if search:
         vehicles = vehicles.filter(

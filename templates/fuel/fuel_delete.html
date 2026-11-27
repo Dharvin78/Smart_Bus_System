@@ -7,6 +7,7 @@ Delete Fuel Record
 {% block delete_message %}
 
 Are you sure you want to delete the following fuel record?
+{% if receipt_backed %}<p class="mt-2 mb-0">The approved fuel record will be removed and its driver receipt returned to the pending approval queue. This action will be recorded in the audit log.</p>{% endif %}
 
 {% endblock %}
 

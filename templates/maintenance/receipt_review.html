@@ -1,0 +1,20 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}Review receipt{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <div>
+            <h1 class="h2 fw-bold mb-1">Receipt for {{ assignment.vehicle.registration_number }}</h1>
+            <p class="text-muted mb-0">{{ assignment.assigned_driver|default:"Driver record unavailable" }}{% if receipt.submitted_at %} · Submitted {{ receipt.submitted_at|date:"j M Y, g:i A" }}{% endif %}</p>
+            {% if assignment.booking %}<p class="text-muted mb-0">Trip {{ assignment.booking.booking_number }}</p>{% endif %}
+        </div>
+        <a class="btn btn-outline-secondary" href="{% url back_url %}">Back to records</a>
+    </div>
+    {% for message in messages %}
+        <div class="alert alert-info" role="status">{{ message }}</div>
+    {% endfor %}
+    {% include "maintenance/receipt_review_panel.html" %}
+</div>
+{% endblock %}

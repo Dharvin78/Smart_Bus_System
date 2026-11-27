@@ -9,13 +9,21 @@
 
 {% block content %}
 
-<div class="page-header">
-
+<div class="analytics-hero">
     <div>
+        <span class="analytics-eyebrow">OWNER OVERVIEW</span>
         <h1>Business Analytics</h1>
-        <p>Business performance and operational insights.</p>
+        <p>Track business performance, fleet activity and maintenance costs.</p>
     </div>
-
+    <form method="get" class="analytics-period-filter">
+        <label for="analyticsPeriod">Chart period</label>
+        <select id="analyticsPeriod" name="period_months" class="form-select" onchange="this.form.submit()">
+            <option value="6" {% if selected_period_months == 6 %}selected{% endif %}>Last 6 months</option>
+            <option value="12" {% if selected_period_months == 12 %}selected{% endif %}>Last 12 months</option>
+            <option value="24" {% if selected_period_months == 24 %}selected{% endif %}>Last 24 months</option>
+        </select>
+        <input type="hidden" name="maintenance_year" value="{{ selected_maintenance_year }}">
+    </form>
 </div>
 
 <!-- Row 1 -->
@@ -24,6 +32,7 @@
     <div class="chart-card">
         <div class="card-header">
             <h4>Revenue Trend</h4>
+            <p>Paid revenue by month for the selected period.</p>
         </div>
 
         <canvas id="revenueTrendChart"></canvas>
@@ -32,6 +41,7 @@
     <div class="chart-card">
         <div class="card-header">
             <h4>Monthly Bookings</h4>
+            <p>Travel bookings by month for the selected period.</p>
         </div>
 
         <canvas id="bookingTrendChart"></canvas>
@@ -39,25 +49,106 @@
 
 </div>
 
+<section class="analytics-grid analytics-data-summary" aria-label="Booking and fuel data for selected period">
+    <article class="chart-card">
+        <div class="card-header">
+            <h4>Booking Data</h4>
+            <p>Bookings by travel date in the selected chart period.</p>
+        </div>
+        <div class="fuel-summary-values">
+            <div><span>Total bookings</span><strong>{{ booking_summary.total }}</strong></div>
+            <div><span>Completed</span><strong>{{ booking_summary.completed }}</strong></div>
+            <div><span>Confirmed</span><strong>{{ booking_summary.confirmed }}</strong></div>
+            <div><span>Pending</span><strong>{{ booking_summary.pending }}</strong></div>
+            <div><span>Cancelled</span><strong>{{ booking_summary.cancelled }}</strong></div>
+            <div><span>Passengers</span><strong>{{ booking_summary.total_passengers }}</strong></div>
+        </div>
+        {% if not booking_summary.total %}<p class="analytics-empty-note">No booking records in this period.</p>{% endif %}
+    </article>
+    <article class="chart-card">
+        <div class="card-header">
+            <h4>Fuel Data</h4>
+            <p>Recorded refills in the selected chart period.</p>
+        </div>
+        <div class="fuel-summary-values">
+            <div><span>Refills</span><strong>{{ fuel_summary.total_refills }}</strong></div>
+            <div><span>Total litres</span><strong>{{ fuel_summary.total_litres|floatformat:2 }} L</strong></div>
+            <div><span>Total cost</span><strong>RM {{ fuel_summary.total_cost|floatformat:2 }}</strong></div>
+            <div><span>Average price</span><strong>RM {{ fuel_summary.average_price|floatformat:3 }}/L</strong></div>
+        </div>
+        {% if not fuel_summary.total_refills %}
+            <p class="analytics-empty-note">
+                No fuel records in this period. All time: {{ fuel_summary.all_time.total_refills }} refills,
+                {{ fuel_summary.all_time.total_litres|floatformat:2 }} L,
+                RM {{ fuel_summary.all_time.total_cost|floatformat:2 }}.
+                {% if fuel_summary.all_time.latest_refill_date %}Latest refill: {{ fuel_summary.all_time.latest_refill_date|date:"j M Y" }}.{% endif %}
+            </p>
+        {% endif %}
+    </article>
+</section>
+
+<section class="maintenance-analysis" aria-labelledby="maintenanceAnalysisTitle">
+    <div class="analysis-section-heading">
+        <div>
+            <span class="analytics-eyebrow">FLEET HEALTH</span>
+            <h2 id="maintenanceAnalysisTitle">Vehicle Maintenance</h2>
+            <p>Top three buses by maintenance spend for the selected year.</p>
+        </div>
+        <span class="maintenance-heading-icon"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+    </div>
+
+    <form method="get" class="maintenance-year-filter">
+        <label for="maintenanceYear">Analysis year</label>
+        <select id="maintenanceYear" name="maintenance_year" class="form-select" onchange="this.form.submit()">
+            {% for year in maintenance_years %}
+                <option value="{{ year }}" {% if year == selected_maintenance_year %}selected{% endif %}>{{ year }}</option>
+            {% endfor %}
+        </select>
+        <input type="hidden" name="period_months" value="{{ selected_period_months }}">
+    </form>
+
+    <div class="maintenance-kpis">
+        <article class="maintenance-kpi">
+            <span>Service records for {{ selected_maintenance_year }}</span>
+            <strong>{{ maintenance_total_records }}</strong>
+            <i class="fa-solid fa-clipboard-list"></i>
+        </article>
+        <article class="maintenance-kpi maintenance-kpi-cost">
+            <span>Maintenance spend for {{ selected_maintenance_year }}</span>
+            <strong>RM {{ maintenance_total_cost|floatformat:2 }}</strong>
+            <i class="fa-solid fa-coins"></i>
+        </article>
+    </div>
+
+    <div class="analytics-grid maintenance-charts">
+        <div class="chart-card">
+            <div class="card-header"><h4>Bus vs Maintenance Type</h4><p>Service record count by type for {{ selected_maintenance_year }}</p></div>
+            <canvas id="maintenanceTypeChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <div class="card-header"><h4>Bus vs Total Maintenance</h4><p>Top three buses in {{ selected_maintenance_year }} (RM)</p></div>
+            <canvas id="maintenanceCostChart"></canvas>
+        </div>
+    </div>
+
+</section>
+
 <!-- Row 2 -->
 <div class="analytics-grid">
-
     <div class="chart-card">
         <div class="card-header">
-            <h4>Revenue by Vehicle</h4>
+            <h4>Driver Ratings</h4>
+            <p>Average customer rating from completed trips; labels show review count.</p>
         </div>
-
-        <canvas id="vehicleRevenueChart"></canvas>
+        <canvas id="driverRatingChart"></canvas>
     </div>
-
     <div class="chart-card">
         <div class="card-header">
-            <h4>Revenue by Driver</h4>
+            <h4>Top Customers</h4>
+            <p>Paid spending during the selected chart period.</p>
         </div>
-
-        <canvas id="driverRevenueChart"></canvas>
+        <canvas id="customerChart"></canvas>
     </div>
-
 </div>
 
 <!-- Row 3 -->
@@ -65,46 +156,23 @@
 
     <div class="chart-card">
         <div class="card-header">
-            <h4>Top Customers</h4>
+            <h4>Top 3 Popular Destinations</h4>
+            <p>Booking count by destination during the selected chart period.</p>
         </div>
 
-        <canvas id="customerChart"></canvas>
+        <canvas id="destinationChart"></canvas>
     </div>
-
-    <div class="chart-card">
-        <div class="card-header">
-            <h4>Popular Routes</h4>
-        </div>
-
-        <canvas id="routeChart"></canvas>
-    </div>
-
-</div>
-
-<!-- Row 4 -->
-<div class="analytics-grid">
-
     <div class="chart-card">
         <div class="card-header">
             <h4>Payment Methods</h4>
+            <p>Number of payment transactions by method.</p>
         </div>
-
         <canvas id="paymentChart"></canvas>
     </div>
-
-    <div class="chart-card">
-        <div class="card-header">
-            <h4>Booking Status</h4>
-        </div>
-
-        <canvas id="statusChart"></canvas>
-    </div>
-
 </div>
 
-
 <!-- ================================ -->
-<!-- AI BUSINESS INSIGHTS DASHBOARD   -->
+<!-- AI BUSINESS ANALYSIS -->
 <!-- ================================ -->
 
 <section class="ai-dashboard" id="aiBusinessInsights">
@@ -116,10 +184,9 @@
             </div>
 
             <div>
-                <h3>AI Business Insights</h3>
+                <h3>AI Business Analysis</h3>
                 <p>
-                    Intelligent recommendations based on your
-                    business and operational data.
+                    Intelligent recommendations based on your business and operational data.
                 </p>
             </div>
         </div>
@@ -153,7 +220,7 @@
             <i class="fa-solid fa-chart-line"></i>
             Revenue
         </button>
-
+        
         <button type="button"
                 class="ai-filter-btn"
                 data-filter="driver">
@@ -262,8 +329,7 @@
             <i class="fa-solid fa-chart-line"></i>
             <h4>No AI insights available</h4>
             <p>
-                There are currently no supported business
-                recommendations to display.
+                There are currently no supported business recommendations to display.
             </p>
         </div>
 
@@ -278,8 +344,7 @@
 
     <div class="ai-dashboard-footer">
         <i class="fa-solid fa-shield-halved"></i>
-        AI-generated recommendations are decision-support insights.
-        Review the underlying business data before taking action.
+        AI-generated recommendations are decision-support insights. Review the underlying business data before taking action.
     </div>
 
 </section>
@@ -290,23 +355,23 @@
 {{ booking_labels|json_script:"booking-labels" }}
 {{ booking_totals|json_script:"booking-data" }}
 
-{{ vehicle_labels|json_script:"vehicle-labels" }}
-{{ vehicle_totals|json_script:"vehicle-data" }}
-
 {{ driver_labels|json_script:"driver-labels" }}
-{{ driver_totals|json_script:"driver-data" }}
+{{ driver_ratings_data|json_script:"driver-rating-data" }}
+{{ driver_rating_counts|json_script:"driver-rating-counts" }}
 
 {{ customer_labels|json_script:"customer-labels" }}
 {{ customer_totals|json_script:"customer-data" }}
+{{ customer_booking_counts|json_script:"customer-booking-counts" }}
 
-{{ route_labels|json_script:"route-labels" }}
-{{ route_totals|json_script:"route-data" }}
+{{ destination_labels|json_script:"destination-labels" }}
+{{ destination_totals|json_script:"destination-data" }}
 
 {{ payment_labels|json_script:"payment-labels" }}
 {{ payment_totals|json_script:"payment-data" }}
 
-{{ status_labels|json_script:"status-labels" }}
-{{ status_totals|json_script:"status-data" }}
+{{ maintenance_vehicle_labels|json_script:"maintenance-vehicle-labels" }}
+{{ maintenance_type_datasets|json_script:"maintenance-type-datasets" }}
+{{ maintenance_cost_data|json_script:"maintenance-cost-data" }}
 
 {% endblock %}
 

@@ -1,67 +1,135 @@
-{% extends "crud/base_form.html" %}
+{% extends "layouts/base.html" %}
 
-{% block form_title %}
-{{ title }}
-{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 
-{% block form_content %}
-
-<form method="POST">
-
-    {% csrf_token %}
-
-    <div class="row">
-
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Vehicle</label>
-            {{ form.vehicle }}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <div>
+            <h1 class="h2 fw-bold mb-1">{{ title }}</h1>
+            <p class="text-muted mb-0">Enter the refill details and link the record to its vehicle and driver.</p>
         </div>
-
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Fuel Type</label>
-            {{ form.fuel_type }}
-        </div>
-
-        <div class="col-md-4 mb-3">
-            <label class="form-label">Refill Date</label>
-            {{ form.refill_date }}
-        </div>
-
-        <div class="col-md-4 mb-3">
-            <label class="form-label">Fuel Litres</label>
-            {{ form.litres }}
-        </div>
-
-        <div class="col-md-4 mb-3">
-            <label class="form-label">Price Per Litre (RM)</label>
-            {{ form.price_per_litre }}
-        </div>
-
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Fuel Station</label>
-            {{ form.fuel_station }}
-        </div>
-
-        <div class="col-md-6 mb-3">
-            <label class="form-label">Mileage (km)</label>
-            {{ form.mileage }}
-        </div>
-
-        <div class="col-12 mb-3">
-            <label class="form-label">Remarks</label>
-            {{ form.remarks }}
-        </div>
-
+        <a class="btn btn-outline-secondary" href="{% url 'fuel:fuel_list' %}">Back to Fuel Management</a>
     </div>
 
-    <button type="submit" class="btn btn-primary">
-        Save Fuel Record
-    </button>
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %}" role="status">{{ message }}</div>
+    {% endfor %}
 
-    <a href="{% url 'fuel:fuel_list' %}" class="btn btn-secondary">
-        Cancel
-    </a>
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-4">
+                    <div id="fuelReceiptPreview" class="w-100">
+                    {% if receipt_preview_data %}
+                        <h2 class="h5">Receipt preview</h2>
+                        <img src="{{ receipt_preview_data }}" class="img-fluid rounded border mb-3" style="max-height:70vh;object-fit:contain;" alt="Uploaded fuel receipt">
+                        <a class="btn btn-outline-secondary" href="{{ receipt_preview_data }}" target="_blank" rel="noopener">Open receipt in full size</a>
+                    {% else %}
+                        <i class="fa-solid fa-gas-pump fa-3x text-primary mb-3" aria-hidden="true"></i>
+                        <h2 class="h5">Manual fuel record</h2>
+                        <p class="text-muted mb-0">Enter the receipt information on this page. Uploading a receipt can prefill details and show its image here.</p>
+                    {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
 
-</form>
-
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h2 class="h5 mb-3">Fuel transaction details</h2>
+                    <form method="post" enctype="multipart/form-data" novalidate>
+                        {% csrf_token %}
+                        {{ form.non_field_errors }}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.vehicle.id_for_label }}">Vehicle</label>
+                                {{ form.vehicle }}{{ form.vehicle.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.assigned_driver.id_for_label }}">Driver</label>
+                                {{ form.assigned_driver }}{{ form.assigned_driver.errors }}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="{{ form.receipt_image.id_for_label }}">Receipt image (optional)</label>
+                                {{ form.receipt_image }}{{ form.receipt_image.errors }}
+                                <div class="form-text">Upload a JPEG, PNG, or WebP receipt photo under 12 MB.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.fuel_type.id_for_label }}">Fuel type</label>
+                                {{ form.fuel_type }}{{ form.fuel_type.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.refill_date.id_for_label }}">Refill date</label>
+                                {{ form.refill_date }}{{ form.refill_date.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.refill_time.id_for_label }}">Refill time</label>
+                                {{ form.refill_time }}{{ form.refill_time.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.litres.id_for_label }}">Litres</label>
+                                {{ form.litres }}{{ form.litres.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.price_per_litre.id_for_label }}">Price per litre (RM)</label>
+                                {{ form.price_per_litre }}{{ form.price_per_litre.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.receipt_total.id_for_label }}">Total paid (RM)</label>
+                                {{ form.receipt_total }}{{ form.receipt_total.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.fuel_station.id_for_label }}">Fuel station</label>
+                                {{ form.fuel_station }}{{ form.fuel_station.errors }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="{{ form.mileage.id_for_label }}">Mileage (km)</label>
+                                {{ form.mileage }}{{ form.mileage.errors }}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="{{ form.remarks.id_for_label }}">Remarks</label>
+                                {{ form.remarks }}{{ form.remarks.errors }}
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2 mt-4">
+                            <button type="submit" class="btn btn-primary">Save fuel record</button>
+                            <a href="{% url 'fuel:fuel_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const input = document.getElementById("id_receipt_image");
+    const preview = document.getElementById("fuelReceiptPreview");
+    if (!input || !preview) return;
+    input.addEventListener("change", function () {
+        const file = input.files && input.files[0];
+        if (!file || !file.type.startsWith("image/")) return;
+        const url = URL.createObjectURL(file);
+        preview.replaceChildren();
+        const heading = document.createElement("h2");
+        heading.className = "h5";
+        heading.textContent = "Receipt preview";
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "Uploaded fuel receipt";
+        image.className = "img-fluid rounded border mb-3";
+        image.style.maxHeight = "70vh";
+        image.style.objectFit = "contain";
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.className = "btn btn-outline-secondary";
+        link.textContent = "Open receipt in full size";
+        preview.append(heading, image, link);
+    });
+});
+</script>
 {% endblock %}

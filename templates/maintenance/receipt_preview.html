@@ -1,0 +1,76 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}{{ kind|capfirst }} transaction{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <a href="{% url 'maintenance:driver_receipts' %}">Back to My Receipts</a>
+    <h1 class="h2 mt-3">{{ kind|capfirst }} transaction</h1>
+    <p class="text-muted">{{ assignment.vehicle.registration_number }} · {{ assignment.assigned_driver }}{% if assignment.booking %} · Trip {{ assignment.booking.booking_number }}{% endif %}</p>
+    {% for message in messages %}
+        <div class="alert alert-info" role="status">{{ message }}</div>
+    {% endfor %}
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <a href="{% url 'maintenance:receipt_image' receipt.pk %}" class="d-block card bg-light shadow-sm overflow-hidden">
+                <img class="img-fluid mx-auto" style="max-height:70vh;object-fit:contain;" src="{% url 'maintenance:receipt_image' receipt.pk %}" alt="Uploaded receipt">
+            </a>
+        </div>
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h2 class="h5">{% if receipt.reviewed_at %}Approved transaction details{% else %}Required transaction details{% endif %}</h2>
+                    {% if not receipt.reviewed_at %}
+                        <p class="text-muted">Check the values read from the photo. Staff will verify them and fill in missing details.</p>
+                    {% endif %}
+                    <dl class="row mb-3">
+                        {% for label, value in required_values %}
+                            <dt class="col-6">{{ label }}</dt>
+                            <dd class="col-6">{% if value is not None and value != "" %}{{ value }}{% else %}<span class="text-muted">Needs staff verification</span>{% endif %}</dd>
+                        {% endfor %}
+                    </dl>
+                    {% if receipt.reviewed_at %}
+                        <p class="text-success mb-0">Transaction approved.</p>
+                    {% elif receipt.rejection_reason %}
+                        <p>{{ receipt.rejection_reason }}</p>
+                        {% if open_assignment %}
+                            <a class="btn btn-primary" href="{% url 'maintenance:receipt_upload' kind assignment.pk %}">Upload replacement</a>
+                        {% endif %}
+                    {% elif receipt.submitted_at %}
+                        <p class="mb-0">Awaiting staff approval.</p>
+                    {% elif open_assignment %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="photo" value="{{ receipt.image.name }}">
+                            {% if mileage_form %}
+                                {% if kind == "maintenance" %}
+                                    <div class="mb-3">
+                                        <label class="form-label" for="{{ mileage_form.current_mileage.id_for_label }}">{{ mileage_form.current_mileage.label }}</label>
+                                        {{ mileage_form.current_mileage }}{{ mileage_form.current_mileage.errors }}
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="{{ mileage_form.next_service_mileage.id_for_label }}">{{ mileage_form.next_service_mileage.label }}</label>
+                                        {{ mileage_form.next_service_mileage }}{{ mileage_form.next_service_mileage.errors }}
+                                        <div class="form-text">Leave blank if this maintenance does not use a next-service mileage.</div>
+                                    </div>
+                                {% else %}
+                                    <div class="mb-3">
+                                        <label class="form-label" for="{{ mileage_form.mileage.id_for_label }}">{{ mileage_form.mileage.label }}</label>
+                                        {{ mileage_form.mileage }}{{ mileage_form.mileage.errors }}
+                                    </div>
+                                {% endif %}
+                            {% endif %}
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-primary">Submit for approval</button>
+                                <a class="btn btn-outline-secondary" href="{% url 'maintenance:receipt_upload' kind assignment.pk %}">Replace photo</a>
+                            </div>
+                        </form>
+                    {% else %}
+                        <p class="mb-0">This assignment is closed.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

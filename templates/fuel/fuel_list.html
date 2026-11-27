@@ -15,7 +15,7 @@ Manage vehicle fuel records and expenses.
 
 {% block add_button %}
 
-<a href="{% url 'fuel:fuel_create' %}" class="btn btn-primary">
+<a href="{% url 'fuel:fuel_create' %}" class="btn btn-outline-primary">
     <i class="fas fa-plus me-2"></i>
     Add Fuel Record
 </a>
@@ -32,7 +32,7 @@ Manage vehicle fuel records and expenses.
             type="text"
             name="search"
             class="form-control"
-            placeholder="Search vehicle, station or fuel type..."
+            placeholder="Search vehicle, driver or fuel station..."
             value="{{ search }}">
 
         <button class="btn btn-outline-primary" type="submit">
@@ -47,6 +47,75 @@ Manage vehicle fuel records and expenses.
 
 {% block table %}
 
+{% if maintenance_reminders %}
+<section class="alert alert-warning" aria-labelledby="maintenance-mileage-reminders-title">
+    <h2 id="maintenance-mileage-reminders-title" class="h5">Maintenance mileage reminders</h2>
+    <p class="mb-2">The latest fuel odometer reading has reached the next service mileage for these vehicles. Schedule maintenance.</p>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Vehicle</th>
+                    <th>Maintenance type</th>
+                    <th>Latest fuel mileage</th>
+                    <th>Service due at</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for vehicle in maintenance_reminders %}
+                <tr>
+                    <td>{{ vehicle.registration_number }}</td>
+                    <td>{{ vehicle.due_maintenance_type }}</td>
+                    <td>{{ vehicle.latest_refill_mileage }} km</td>
+                    <td>{{ vehicle.next_service_mileage }} km</td>
+                    <td><a class="btn btn-warning btn-sm" href="{% url 'maintenance:maintenance_create' %}?vehicle={{ vehicle.pk }}">Schedule maintenance</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+{% if pending_receipts %}
+<section class="card border-warning mb-4" aria-labelledby="pending-fuel-receipts-title">
+    <div class="card-header bg-warning-subtle">
+        <h2 id="pending-fuel-receipts-title" class="h5 mb-0">Driver fuel receipts</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Vehicle</th>
+                    <th>Driver</th>
+                    <th>Uploaded</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for receipt in pending_receipts %}
+                <tr>
+                    <td>{{ receipt.fuel_assignment.vehicle.registration_number }}</td>
+                    <td>{{ receipt.fuel_assignment.assigned_driver|default:"—" }}</td>
+                    <td>{% if receipt.submitted_at %}{{ receipt.submitted_at|date:"j M Y, g:i A" }}{% else %}—{% endif %}</td>
+                    <td>
+                        {% if receipt.reviewed_at %}Approved{% elif receipt.rejection_reason %}Replacement requested{% elif receipt.submitted_at %}Awaiting approval{% else %}Awaiting driver submission{% endif %}
+                    </td>
+                    <td>
+                        <a class="btn btn-outline-primary btn-sm" href="{% url 'maintenance:receipt_review' receipt.pk %}">
+                            {% if receipt.submitted_at and not receipt.reviewed_at and not receipt.rejection_reason %}Review and approve{% else %}View receipt{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
 <table class="table table-hover align-middle">
 
     <thead>
@@ -54,8 +123,10 @@ Manage vehicle fuel records and expenses.
         <tr>
 
             <th>Vehicle</th>
+            <th>Driver</th>
             <th>Fuel Type</th>
             <th>Refill Date</th>
+            <th>Refill Time</th>
             <th>Litres</th>
             <th>Price/Litre</th>
             <th>Total Cost</th>
@@ -74,10 +145,13 @@ Manage vehicle fuel records and expenses.
         <tr>
 
             <td>{{ fuel.vehicle.registration_number }}</td>
+            <td>{% if fuel.assigned_driver %}{{ fuel.assigned_driver }}{% else %}{{ fuel.assignment.assigned_driver|default:"—" }}{% endif %}</td>
 
             <td>{{ fuel.fuel_type }}</td>
 
             <td>{{ fuel.refill_date }}</td>
+
+            <td>{{ fuel.refill_time|time:"g:i A"|default:"—" }}</td>
 
             <td>{{ fuel.litres }}</td>
 
@@ -93,13 +167,11 @@ Manage vehicle fuel records and expenses.
 
             <td>
 
-                <a href="{% url 'fuel:fuel_update' fuel.pk %}"
-                   class="btn btn-warning btn-sm">
-
-                    <i class="fas fa-edit"></i>
-
-                </a>
-
+                {% if fuel.assignment.receipt %}
+                    <a href="{% url 'maintenance:receipt_review' fuel.assignment.receipt.pk %}" class="btn btn-warning btn-sm" aria-label="Edit fuel record" title="Edit fuel record">
+                        <i class="fas fa-edit"></i>
+                    </a>
+                {% endif %}
                 <a href="{% url 'fuel:fuel_delete' fuel.pk %}"
                    class="btn btn-danger btn-sm">
 
@@ -115,7 +187,7 @@ Manage vehicle fuel records and expenses.
 
         <tr>
 
-            <td colspan="9" class="text-center py-5">
+            <td colspan="11" class="text-center py-5">
 
                 <h5 class="text-muted">
 

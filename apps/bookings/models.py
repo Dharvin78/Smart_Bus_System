@@ -120,6 +120,12 @@ class Booking(models.Model):
         blank=True,
     )
 
+    approval_notes = models.TextField(
+        blank=True,
+        default="",
+        help_text="Internal approval notes entered by an Owner or Admin.",
+    )
+
     created_at = models.DateTimeField(
         default=timezone.now,
     )

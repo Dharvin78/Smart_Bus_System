@@ -307,33 +307,6 @@
         transform: translateY(-1px);
     }
 
-    .failure-button {
-        width: 100%;
-        border: 1px solid #e0e6ee;
-        border-radius: 11px;
-        background: #fff;
-        color: #66758a;
-        padding: 11px 14px;
-        font-size: .84rem;
-        font-weight: 650;
-    }
-
-    .failure-button:hover {
-        background: #f7f9fc;
-        border-color: #c7d0dd;
-    }
-
-    .simulation-note {
-        margin-top: 16px;
-        padding: 12px 13px;
-        border: 1px dashed #d8cda9;
-        border-radius: 10px;
-        background: #fffaf0;
-        color: #786536;
-        font-size: .78rem;
-        line-height: 1.5;
-    }
-
     .back-link {
         display: inline-flex;
         gap: 8px;
@@ -374,7 +347,7 @@
             SECURE CHECKOUT
         </div>
         <h1>Complete your booking</h1>
-        <p>One last step before your journey. Review your trip and choose a payment method.</p>
+        <p>Review your booking and select a payment method.</p>
     </div>
 
     {% if messages %}
@@ -459,13 +432,13 @@
                                                 <span class="method-name">{{ label }}</span>
                                                 <span class="method-description">
                                                     {% if value == "Credit Card" or value == "Debit Card" %}
-                                                        Card payment simulation
+                                                        Card payment
                                                     {% elif value == "Online Banking" %}
-                                                        Simulated bank checkout
+                                                        Online banking
                                                     {% elif value == "E-Wallet" %}
-                                                        Simulated digital wallet
+                                                        Digital wallet
                                                     {% elif value == "Bank Transfer" %}
-                                                        Record a simulated transfer
+                                                        Bank transfer
                                                     {% endif %}
                                                 </span>
                                             </span>
@@ -487,7 +460,7 @@
                             {% if form.transaction_id.errors %}
                                 <div class="text-danger small mt-1">{{ form.transaction_id.errors }}</div>
                             {% endif %}
-                            <div class="form-text">For this demo, do not enter real card numbers, CVVs, passwords, or banking credentials.</div>
+                            <div class="form-text">Do not enter real card or banking credentials.</div>
                         </div>
 
                         <div class="mb-3">
@@ -569,8 +542,8 @@
                         <div class="secure-note">
                             <i class="bi bi-shield-lock-fill fs-5"></i>
                             <span>
-                                <strong>Demo checkout</strong><br>
-                                No real payment is taken. The system updates the booking only when the simulated payment succeeds.
+                                <strong>Demo payment</strong><br>
+                                No money will be charged.
                             </span>
                         </div>
 
@@ -582,26 +555,9 @@
                             id="pay-button"
                         >
                             <i class="bi bi-lock-fill me-2"></i>
-                            Simulate Successful Payment
+                            Pay now
                             <i class="bi bi-arrow-right ms-2"></i>
                         </button>
-
-                        <div class="mt-2">
-                            <button
-                                type="submit"
-                                name="simulation_result"
-                                value="failure"
-                                class="failure-button"
-                            >
-                                <i class="bi bi-x-circle me-1"></i>
-                                Simulate Failed Payment
-                            </button>
-                        </div>
-
-                        <div class="simulation-note">
-                            <i class="bi bi-info-circle me-1"></i>
-                            These buttons are for project testing only. A real payment integration must verify the transaction with the payment provider on the server before recording it as paid.
-                        </div>
 
                         <a href="{% url 'bookings:customer_bookings' %}" class="back-link">
                             <i class="bi bi-arrow-left"></i> Back to my bookings
@@ -637,7 +593,7 @@ document.addEventListener("DOMContentLoaded", function () {
             // Keep the submit button enabled so its value is submitted.
             payButton.innerHTML =
                 '<span class="spinner-border spinner-border-sm me-2"></span>' +
-                'Processing simulation...';
+                'Processing payment...';
         }
     });
 });

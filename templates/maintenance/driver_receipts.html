@@ -1,0 +1,41 @@
+{% extends "layouts/base.html" %}
+
+{% block title %}My Receipts{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h1 class="h2 fw-bold">My Receipts</h1>
+    <p class="text-muted">Upload a clear photo of the receipt for each assigned task.</p>
+    {% for message in messages %}
+        <div class="alert alert-info" role="status">{{ message }}</div>
+    {% endfor %}
+
+    <div class="row g-3">
+        <section class="col-lg-6">
+            <h2 class="h5 fw-bold">Maintenance</h2>
+            <ul class="list-group shadow-sm">
+                {% for assignment in maintenances %}
+                    {% include "maintenance/receipt_assignment_row.html" with kind="maintenance" date=assignment.service_date %}
+                {% empty %}
+                    <li class="list-group-item text-muted">No maintenance assignments.</li>
+                {% endfor %}
+            </ul>
+        </section>
+        <section class="col-lg-6">
+            <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+                <h2 class="h5 fw-bold mb-0">Fuel</h2>
+                <a class="btn btn-primary px-3" href="{% url 'bookings:driver_trips' %}">
+                    <i class="fa-solid fa-gas-pump me-2" aria-hidden="true"></i>Add fuel refill
+                </a>
+            </div>
+            <ul class="list-group shadow-sm">
+                {% for assignment in fuel_assignments %}
+                    {% include "maintenance/receipt_assignment_row.html" with kind="fuel" date=assignment.refill_date %}
+                {% empty %}
+                    <li class="list-group-item text-muted">No fuel refills or assignments.</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+</div>
+{% endblock %}

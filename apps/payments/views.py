@@ -40,7 +40,7 @@ def payment_list(request):
     payments = Payment.objects.select_related(
         "booking",
         "booking__customer",
-    ).order_by("-payment_date")
+    ).order_by("-booking__created_at", "-booking_id", "-pk")
 
     if role == "Customer":
         customer = get_customer_for_user(request.user)
@@ -224,14 +224,18 @@ def payment_receipt(request, pk):
             return redirect("dashboard")
 
         payment = get_object_or_404(
-            Payment.objects.select_related("booking", "booking__customer"),
+            Payment.objects.select_related(
+                "booking", "booking__customer", "booking__vehicle", "booking__driver",
+            ),
             pk=pk,
             booking__customer=customer,
         )
 
     elif role in ["Owner", "Admin"]:
         payment = get_object_or_404(
-            Payment.objects.select_related("booking", "booking__customer"),
+            Payment.objects.select_related(
+                "booking", "booking__customer", "booking__vehicle", "booking__driver",
+            ),
             pk=pk,
         )
 

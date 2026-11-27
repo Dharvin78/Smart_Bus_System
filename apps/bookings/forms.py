@@ -1,6 +1,16 @@
 from django import forms
+from django.utils import timezone
+from datetime import timedelta
 from .models import Booking
 from decimal import Decimal
+
+
+def _one_year_from(value):
+    """Add one calendar year, using the last valid day for leap day."""
+    try:
+        return value.replace(year=value.year + 1)
+    except ValueError:
+        return value.replace(year=value.year + 1, day=28)
 
 class BookingForm(forms.ModelForm):
 
@@ -128,6 +138,7 @@ class BookingReviewForm(forms.Form):
     def __init__(self, *args, **kwargs):
         vehicle_queryset = kwargs.pop("vehicle_queryset", None)
         driver_queryset = kwargs.pop("driver_queryset", None)
+        passenger_count = kwargs.pop("passenger_count", None)
 
         super().__init__(*args, **kwargs)
 
@@ -138,6 +149,14 @@ class BookingReviewForm(forms.Form):
             vehicle_queryset
             if vehicle_queryset is not None
             else Vehicle.objects.filter(status="Available")
+        )
+        if passenger_count is not None:
+            self.fields["vehicle"].queryset = self.fields["vehicle"].queryset.filter(
+                seat_capacity__gte=passenger_count + 2,
+            )
+        self.fields["vehicle"].label_from_instance = lambda vehicle: (
+            f"{vehicle.registration_number} - {vehicle.vehicle_name} "
+            f"({max(0, min(42, vehicle.seat_capacity - 2))} passenger seats)"
         )
 
         self.fields["driver"].queryset = (
@@ -202,6 +221,48 @@ class CustomerBookingForm(forms.ModelForm):
                 "placeholder": "Additional requirements (optional)",
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        today = timezone.localdate()
+        earliest = today + timedelta(days=1)
+        latest = _one_year_from(today)
+
+        for field_name in ("travel_date", "return_date"):
+            self.fields[field_name].widget.attrs.update({
+                "min": earliest.isoformat(),
+                "max": latest.isoformat(),
+            })
+
+    def clean(self):
+        cleaned_data = super().clean()
+        today = timezone.localdate()
+        latest = _one_year_from(today)
+        travel_date = cleaned_data.get("travel_date")
+        return_date = cleaned_data.get("return_date")
+
+        if travel_date:
+            if travel_date <= today:
+                self.add_error(
+                    "travel_date",
+                    "Choose a departure date after today. Same-day and past bookings are not available.",
+                )
+            elif travel_date > latest:
+                self.add_error(
+                    "travel_date",
+                    "Bookings can be made up to 12 months in advance.",
+                )
+
+        if return_date:
+            if travel_date and return_date < travel_date:
+                self.add_error("return_date", "Return date cannot be before the departure date.")
+            if return_date > latest:
+                self.add_error(
+                    "return_date",
+                    "The return date must be within 12 months from today.",
+                )
+
+        return cleaned_data
 
     def clean_passenger_count(self):
         count = self.cleaned_data["passenger_count"]

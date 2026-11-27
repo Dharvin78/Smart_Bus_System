@@ -256,7 +256,7 @@
 .modern-dashboard .status-list {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
 }
 
 .modern-dashboard .status-row {
@@ -264,9 +264,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 12px;
+    padding-bottom: 14px;
     border-bottom: 1px solid #edf1f6;
-    font-size: 13px;
+    font-size: 16px;
 }
 
 .modern-dashboard .status-row:last-child {
@@ -280,7 +280,7 @@
 
 .modern-dashboard .status-number {
     font-weight: 750;
-    font-size: 16px;
+    font-size: 20px;
 }
 
 /* =========================================
@@ -403,6 +403,43 @@
 
 
 <div class="modern-dashboard">
+
+    {% if is_admin and maintenance_driver_reminders %}
+    <section class="panel mt-4 border-warning" aria-labelledby="maintenanceDriverReminderTitle">
+        <div class="panel-heading">
+            <h3 id="maintenanceDriverReminderTitle">
+                <i class="fa-solid fa-screwdriver-wrench text-warning me-2"></i>
+                Maintenance Driver Assignment
+            </h3>
+            <span class="badge bg-warning text-dark">Due within 3 days</span>
+        </div>
+        <p class="text-muted">Assign a driver to these scheduled maintenance tasks.</p>
+        <div class="table-wrap">
+            <table class="dashboard-table">
+                <thead>
+                    <tr>
+                        <th>Vehicle</th>
+                        <th>Maintenance</th>
+                        <th>Workshop</th>
+                        <th>Service date</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for maintenance in maintenance_driver_reminders %}
+                    <tr>
+                        <td>{{ maintenance.vehicle.registration_number }}</td>
+                        <td>{{ maintenance.maintenance_type }}</td>
+                        <td>{{ maintenance.workshop }}</td>
+                        <td>{{ maintenance.service_date|date:"j M Y" }}</td>
+                        <td><a class="btn btn-sm btn-outline-primary" href="{% url 'maintenance:maintenance_update' maintenance.pk %}">Assign driver</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
 
     <!-- =====================================
          BOOKING OVERVIEW

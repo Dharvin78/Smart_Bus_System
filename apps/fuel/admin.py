@@ -9,8 +9,10 @@ class FuelAdmin(admin.ModelAdmin):
 
     list_display = (
         "vehicle",
+        "assigned_driver",
         "fuel_type",
         "refill_date",
+        "refill_time",
         "litres",
         "price_per_litre",
         "total_cost",

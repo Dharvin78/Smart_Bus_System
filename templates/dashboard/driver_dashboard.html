@@ -3,65 +3,58 @@
 {% block title %}Driver Dashboard{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-
-    <h2 class="fw-bold mb-2">Driver Dashboard</h2>
-    <p class="text-muted mb-4">
-        Welcome back, {{ request.user.username }}!
-    </p>
-
-    <div class="row g-3 mb-4">
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0 p-3">
-                <p>Total Assigned Trips</p>
-                <h3>{{ total_trips }}</h3>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0 p-3">
-                <p>Completed Trips</p>
-                <h3>{{ completed_trips }}</h3>
-            </div>
-        </div>
+<div class="container-fluid py-3">
+    <div class="mb-4">
+        <span class="text-uppercase small fw-bold text-primary">Driver Dashboard</span>
+        <h1 class="h3 fw-bold mb-1">Next Trip</h1>
+        <p class="text-muted mb-0">Trip and customer details for your next assigned journey.</p>
     </div>
 
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-white">
-            <h5 class="fw-bold mb-0">Upcoming Trips</h5>
-        </div>
+    {% if next_trip %}
+        <section class="card border-0 shadow-sm rounded-4 overflow-hidden" aria-labelledby="nextTripTitle">
+            <div class="card-header bg-primary text-white border-0 px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <div class="small text-white-50">Booking {{ next_trip.booking_number }}</div>
+                    <h2 id="nextTripTitle" class="h5 fw-bold mb-0">{{ next_trip.travel_date|date:"l, d M Y" }}</h2>
+                </div>
+                <span class="badge bg-white text-primary rounded-pill px-3 py-2">
+                    {{ next_trip.departure_time|time:"h:i A" }} departure
+                </span>
+            </div>
 
-        <div class="card-body table-responsive">
-            <table class="table table-hover">
-                <thead>
-                    <tr>
-                        <th>Booking No.</th>
-                        <th>Pickup</th>
-                        <th>Destination</th>
-                        <th>Travel Date</th>
-                        <th>Departure</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for trip in upcoming_trips %}
-                    <tr>
-                        <td>{{ trip.booking_number }}</td>
-                        <td>{{ trip.pickup_location }}</td>
-                        <td>{{ trip.destination }}</td>
-                        <td>{{ trip.travel_date }}</td>
-                        <td>{{ trip.departure_time }}</td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-center text-muted">
-                            No upcoming trips assigned.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+            <div class="card-body p-4 p-lg-5">
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1">Customer</div>
+                        <div class="fs-5 fw-bold">{{ next_trip.customer.first_name }} {{ next_trip.customer.last_name }}</div>
+                        <div class="mt-2"><i class="fa-solid fa-phone text-primary me-2"></i>{{ customer_contact }}</div>
+                    </div>
 
+                    <div class="col-md-6">
+                        <div class="small text-muted text-uppercase fw-semibold mb-2">Journey</div>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <span class="fw-bold">{{ next_trip.pickup_location }}</span>
+                            <i class="fa-solid fa-arrow-right text-primary" aria-hidden="true"></i>
+                            <span class="fw-bold">{{ next_trip.destination }}</span>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <hr class="my-0">
+                        <div class="small text-muted text-uppercase fw-semibold mt-3 mb-1">Trip Notes</div>
+                        <p class="mb-0 text-break">{{ next_trip.remarks|default:"No notes provided."|linebreaksbr }}</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    {% else %}
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body text-center py-5">
+                <i class="fa-solid fa-calendar-check fa-2x text-muted mb-3" aria-hidden="true"></i>
+                <h2 class="h5 fw-bold">No upcoming trip</h2>
+                <p class="text-muted mb-0">Your next assigned trip details will appear here.</p>
+            </div>
+        </div>
+    {% endif %}
 </div>
 {% endblock %}

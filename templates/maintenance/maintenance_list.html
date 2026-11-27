@@ -32,7 +32,7 @@ Manage vehicle maintenance records.
             type="text"
             name="search"
             class="form-control"
-            placeholder="Search vehicle, workshop or maintenance type..."
+            placeholder="Search vehicle, driver or workshop..."
             value="{{ search }}">
 
         <button class="btn btn-outline-primary" type="submit">
@@ -47,20 +47,57 @@ Manage vehicle maintenance records.
 
 {% block table %}
 
+{% if pending_receipts %}
+<section class="card border-warning mb-4" aria-labelledby="pending-maintenance-receipts-title">
+    <div class="card-header bg-warning-subtle">
+        <h2 id="pending-maintenance-receipts-title" class="h5 mb-0">Driver maintenance receipts</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Vehicle</th>
+                    <th>Driver</th>
+                    <th>Maintenance type</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for receipt in pending_receipts %}
+                <tr>
+                    <td>{{ receipt.maintenance.vehicle.registration_number }}</td>
+                    <td>{{ receipt.maintenance.assigned_driver|default:"—" }}</td>
+                    <td>{{ receipt.maintenance.maintenance_type }}</td>
+                    <td>{% if receipt.submitted_at %}{{ receipt.submitted_at|date:"j M Y, g:i A" }}{% else %}—{% endif %}</td>
+                    <td>{% if receipt.rejection_reason %}Replacement requested{% elif receipt.submitted_at %}Awaiting approval{% else %}Awaiting driver submission{% endif %}</td>
+                    <td><a class="btn btn-outline-primary btn-sm" href="{% url 'maintenance:receipt_review' receipt.pk %}">{% if receipt.submitted_at and not receipt.rejection_reason %}Review and approve{% else %}View receipt{% endif %}</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
 <table class="table table-hover align-middle">
 
-    <thead>
+    <thead class="table-light">
 
         <tr>
 
             <th>Vehicle</th>
+            <th>Driver</th>
             <th>Maintenance Type</th>
             <th>Workshop</th>
             <th>Service Date</th>
             <th>Next Service</th>
+            <th>Next Service KM</th>
             <th>Cost (RM)</th>
             <th>Status</th>
-            <th class="text-center">Actions</th>
+            <th>Approval</th>
+            <th class="text-end">Actions</th>
 
         </tr>
 
@@ -72,25 +109,34 @@ Manage vehicle maintenance records.
 
         <tr>
 
-            <td>{{ maintenance.vehicle.registration_number }}</td>
+            <td class="fw-semibold text-nowrap">{{ maintenance.vehicle.registration_number }}</td>
+            <td>{{ maintenance.assigned_driver|default:"—" }}</td>
 
             <td>{{ maintenance.maintenance_type }}</td>
 
             <td>{{ maintenance.workshop }}</td>
 
-            <td>{{ maintenance.service_date }}</td>
+            <td class="text-nowrap">{{ maintenance.service_date|date:"j M Y" }}</td>
 
             <td>
 
                 {% if maintenance.next_service_date %}
-                    {{ maintenance.next_service_date }}
+                    {{ maintenance.next_service_date|date:"j M Y" }}
                 {% else %}
                     -
                 {% endif %}
 
             </td>
 
-            <td>RM {{ maintenance.cost }}</td>
+            <td>{% if maintenance.next_service_mileage %}{{ maintenance.next_service_mileage }} km{% else %}—{% endif %}</td>
+
+            <td>
+                {% if maintenance.cost or not maintenance.assigned_driver or maintenance.status == "Completed" %}
+                    RM {{ maintenance.cost|floatformat:2 }}
+                {% else %}
+                    —
+                {% endif %}
+            </td>
 
             <td>
 
@@ -122,16 +168,35 @@ Manage vehicle maintenance records.
 
             </td>
 
-            <td class="text-center">
+            <td>
+                {% if maintenance.receipt %}
+                    {% if maintenance.receipt.reviewed_at %}
+                        <a class="btn btn-outline-success btn-sm text-nowrap" href="{% url 'maintenance:receipt_review' maintenance.receipt.pk %}">Approved</a>
+                    {% elif maintenance.status == "Cancelled" %}
+                        <a class="btn btn-outline-secondary btn-sm text-nowrap" href="{% url 'maintenance:receipt_review' maintenance.receipt.pk %}">View transaction</a>
+                    {% elif maintenance.receipt.rejection_reason %}
+                        <a class="btn btn-outline-warning btn-sm text-nowrap" href="{% url 'maintenance:receipt_review' maintenance.receipt.pk %}">Awaiting replacement</a>
+                    {% elif maintenance.receipt.submitted_at %}
+                        <a class="btn btn-primary btn-sm text-nowrap" href="{% url 'maintenance:receipt_review' maintenance.receipt.pk %}">Review</a>
+                    {% else %}
+                        <a class="btn btn-outline-secondary btn-sm text-nowrap" href="{% url 'maintenance:receipt_review' maintenance.receipt.pk %}">View draft</a>
+                    {% endif %}
+                {% elif maintenance.assigned_driver and maintenance.status == "Scheduled" or maintenance.assigned_driver and maintenance.status == "In Progress" %}
+                    <span class="small text-muted text-nowrap">Awaiting receipt</span>
+                {% else %}
+                    <span class="text-muted">—</span>
+                {% endif %}
+            </td>
 
-                <a href="{% url 'maintenance:maintenance_update' maintenance.pk %}"
-                   class="btn btn-warning btn-sm">
-                    <i class="fas fa-edit"></i>
+            <td class="text-end text-nowrap">
+                <a href="{% if maintenance.receipt %}{% url 'maintenance:receipt_review' maintenance.receipt.pk %}{% else %}{% url 'maintenance:maintenance_update' maintenance.pk %}{% endif %}"
+                   class="btn btn-warning btn-sm" aria-label="Edit maintenance">
+                    <i class="fas fa-edit" aria-hidden="true"></i>
                 </a>
 
                 <a href="{% url 'maintenance:maintenance_delete' maintenance.pk %}"
-                   class="btn btn-danger btn-sm">
-                    <i class="fas fa-trash"></i>
+                   class="btn btn-danger btn-sm" aria-label="Delete maintenance">
+                    <i class="fas fa-trash" aria-hidden="true"></i>
                 </a>
 
             </td>
@@ -142,7 +207,7 @@ Manage vehicle maintenance records.
 
         <tr>
 
-            <td colspan="8" class="text-center py-5">
+            <td colspan="11" class="text-center py-5">
 
                 <h5 class="text-muted">
                     No maintenance records found.

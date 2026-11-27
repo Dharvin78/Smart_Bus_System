@@ -1,0 +1,43 @@
+<div class="row g-3">
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.maintenance_type.id_for_label }}">Maintenance type</label>
+        {{ form.maintenance_type }}{{ form.maintenance_type.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.needs_maintenance.id_for_label }}">Needs maintenance</label>
+        {{ form.needs_maintenance }}{{ form.needs_maintenance.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.workshop.id_for_label }}">Workshop</label>
+        {{ form.workshop }}{{ form.workshop.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.service_date.id_for_label }}">Service date</label>
+        {{ form.service_date }}{{ form.service_date.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.start_time.id_for_label }}">Start time</label>
+        {{ form.start_time }}{{ form.start_time.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.next_service_date.id_for_label }}">Next service date</label>
+        {{ form.next_service_date }}{{ form.next_service_date.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.next_service_mileage.id_for_label }}">Next service mileage (optional)</label>
+        {{ form.next_service_mileage }}{{ form.next_service_mileage.errors }}
+        <div class="form-text">Leave blank for maintenance that is not mileage-based.</div>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.mileage.id_for_label }}">Mileage (km)</label>
+        {{ form.mileage }}{{ form.mileage.errors }}
+    </div>
+    <div class="col-md-6">
+        <label class="form-label fw-semibold" for="{{ form.cost.id_for_label }}">Total paid (RM)</label>
+        {{ form.cost }}{{ form.cost.errors }}
+    </div>
+    <div class="col-12">
+        <label class="form-label fw-semibold" for="{{ form.remarks.id_for_label }}">Remarks</label>
+        {{ form.remarks }}{{ form.remarks.errors }}
+    </div>
+</div>

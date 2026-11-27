@@ -1,0 +1,23 @@
+<li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
+    <div>
+        <p class="fw-semibold mb-1">{{ assignment.vehicle.registration_number }}{% if assignment.maintenance_type %} · {{ assignment.maintenance_type }}{% endif %}</p>
+        <p class="small text-muted mb-0">{{ date|date:"j M Y" }}{% if assignment.booking %} · {{ assignment.booking.booking_number }}{% endif %}</p>
+    </div>
+    {% if assignment.receipt %}
+        <div class="text-end">
+            <span class="small me-2">
+                {% if assignment.receipt.reviewed_at %}Approved
+                {% elif assignment.status == "Cancelled" %}Assignment cancelled
+                {% elif assignment.receipt.rejection_reason %}Replacement requested
+                {% elif not assignment.receipt.submitted_at %}Draft
+                {% else %}Awaiting approval{% endif %}
+            </span>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'maintenance:receipt_preview' assignment.receipt.pk %}">{% if assignment.receipt.submitted_at %}View transaction{% else %}Review and submit{% endif %}</a>
+            {% if assignment.receipt.rejection_reason and assignment.status != "Cancelled" %}
+                <a class="btn btn-primary btn-sm" href="{% url 'maintenance:receipt_upload' kind assignment.pk %}">Upload replacement</a>
+            {% endif %}
+        </div>
+    {% else %}
+        <a class="btn btn-primary btn-sm" href="{% url 'maintenance:receipt_upload' kind assignment.pk %}">Upload receipt</a>
+    {% endif %}
+</li>

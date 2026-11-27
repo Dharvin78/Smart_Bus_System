@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv()
 
 
 # Quick-start development settings - unsuitable for production
@@ -165,8 +166,6 @@ USE_TZ = True
 MONGO_URI = os.getenv("MONGO_URI")
 
 DATABASE_NAME = os.getenv("DATABASE_NAME")
-load_dotenv()
-
 # Additional settings for email configuration
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
@@ -177,11 +176,11 @@ EMAIL_PORT = 587
 
 EMAIL_USE_TLS = True
 
-EMAIL_HOST_USER = "rsdharvin@gmail.com"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 
-EMAIL_HOST_PASSWORD = "owez exob duew qunq"
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 
 #OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 

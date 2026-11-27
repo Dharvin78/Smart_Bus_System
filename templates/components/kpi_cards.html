@@ -5,14 +5,14 @@
     <div class="kpi-card modern-kpi-card">
 
         <div class="kpi-content">
-            <h5>Total Revenue</h5>
+            <h5>This Month's Revenue</h5>
 
             <h2>
-                RM {{ total_revenue|floatformat:2 }}
+                RM {{ month_revenue|floatformat:2 }}
             </h2>
 
             <span>
-                Paid transaction revenue
+                Paid transaction
             </span>
         </div>
 
@@ -27,14 +27,14 @@
     <div class="kpi-card modern-kpi-card">
 
         <div class="kpi-content">
-            <h5>Total Bookings</h5>
+            <h5>This Month's Bookings</h5>
 
             <h2>
-                {{ total_bookings|default:"0" }}
+                {{ month_bookings|default:"0" }}
             </h2>
 
             <span>
-                All-time bookings
+                Total bookings made
             </span>
         </div>
 

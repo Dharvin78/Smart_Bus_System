@@ -1,0 +1,81 @@
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <a href="{% url 'maintenance:receipt_image' receipt.pk %}" class="d-block card bg-light shadow-sm overflow-hidden">
+                <img class="img-fluid mx-auto" style="max-height:75vh;object-fit:contain;" src="{% url 'maintenance:receipt_image' receipt.pk %}" alt="Uploaded receipt">
+            </a>
+            <a href="{% url 'maintenance:receipt_image' receipt.pk %}" class="btn btn-outline-secondary mt-2" target="_blank" rel="noopener">Open receipt in full size</a>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    {% if form %}
+                        <h2 class="h5">{% if editing_fuel %}Edit approved fuel record{% elif editing_maintenance %}Edit approved maintenance record{% elif receipt.reviewed_at and receipt.maintenance_id %}Approved maintenance record{% elif receipt.reviewed_at %}Approved fuel record{% elif receipt.maintenance_id %}Service details{% else %}Review transaction for approval{% endif %}</h2>
+                        {% if editing_fuel or editing_maintenance %}
+                            <p class="text-muted">Edit the approved details. Saving will add this change to the audit log.</p>
+                        {% elif receipt.reviewed_at %}
+                            <p class="text-muted">Approved {% if receipt.maintenance_id %}maintenance{% else %}fuel{% endif %} receipt details.</p>
+                        {% elif receipt.extracted %}
+                            <p class="text-muted">Check the prefilled values against the photo and fill in any missing fields.</p>
+                        {% elif receipt.maintenance_id %}
+                            <p class="text-muted">Check any saved values against the receipt and fill in missing details.</p>
+                        {% else %}
+                            <p class="text-muted">No details could be read automatically. Enter the values from the receipt.</p>
+                        {% endif %}
+                        <form method="post" action="{% url 'maintenance:receipt_review' receipt.pk %}{% if editing_fuel or editing_maintenance %}?edit=1{% elif receipt.maintenance_id %}#receipt-review{% endif %}">
+                            {% csrf_token %}
+                            {{ form.non_field_errors }}
+                            <div class="mb-3">
+                                {% if receipt.maintenance_id %}
+                                    {% include "maintenance/service_fields.html" %}
+                                {% else %}
+                                    <div class="row g-3">
+                                        {% for field in form %}
+                                            <div class="col-md-6">
+                                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                                {{ field }}
+                                                {{ field.errors }}
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            {% if editing_fuel or editing_maintenance %}
+                                <button type="submit" class="btn btn-primary">Save changes</button>
+                                <a class="btn btn-outline-secondary" href="{% url 'maintenance:receipt_review' receipt.pk %}">Cancel</a>
+                            {% elif receipt.reviewed_at %}
+                                <a class="btn btn-outline-primary" href="{% url 'maintenance:receipt_review' receipt.pk %}?edit=1">Edit</a>
+                            {% else %}
+                                <button type="submit" class="btn btn-primary">Approve transaction</button>
+                            {% endif %}
+                        </form>
+                        {% if not editing_fuel and not editing_maintenance and not receipt.reviewed_at %}<details class="mt-3">
+                            <summary>Request a replacement photo</summary>
+                            <form method="post" action="{% url 'maintenance:receipt_reject' receipt.pk %}" class="mt-2">
+                                {% csrf_token %}
+                                <label for="replacement-reason" class="form-label">Reason for the driver</label>
+                                <textarea id="replacement-reason" name="reason" class="form-control mb-2" maxlength="300" required></textarea>
+                                <button type="submit" class="btn btn-outline-danger">Request replacement</button>
+                            </form>
+                        </details>{% endif %}
+                    {% elif receipt.reviewed_at %}
+                        <h2 class="h5">Approved</h2>
+                        {% if not posted_fuel %}
+                            <dl class="row mb-0">
+                                <dt class="col-6">Workshop</dt><dd class="col-6">{{ assignment.workshop }}</dd>
+                                <dt class="col-6">Service date</dt><dd class="col-6">{{ assignment.service_date|date:"j M Y" }}</dd>
+                                <dt class="col-6">Mileage (km)</dt><dd class="col-6">{{ assignment.mileage }}</dd>
+                                <dt class="col-6">Total paid (RM)</dt><dd class="col-6">RM {{ assignment.cost|floatformat:2 }}</dd>
+                            </dl>
+                        {% endif %}
+                    {% elif receipt.rejection_reason %}
+                        <h2 class="h5">Awaiting replacement</h2>
+                        <p class="mb-0">{{ receipt.rejection_reason }}</p>
+                    {% elif not receipt.submitted_at %}
+                        <p class="mb-0">Awaiting driver submission. Approval is available after the driver submits the receipt.</p>
+                    {% else %}
+                        <p class="mb-0">This assignment is no longer open for verification.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>

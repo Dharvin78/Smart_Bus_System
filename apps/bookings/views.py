@@ -4,11 +4,12 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Prefetch, Q
+from django.db.models import BooleanField, ExpressionWrapper, Prefetch, Q
 from django.utils import timezone
 
 from .models import Booking
 from apps.helpdesk.services.data_access import get_customer_for_user
+from apps.fuel.services import trip_fuel_eligibility
 from apps.loyalty.models import LoyaltyTransaction
 from decimal import Decimal, InvalidOperation
 from django.db import OperationalError, transaction
@@ -58,7 +59,7 @@ def booking_list(request):
         "customer",
         "vehicle",
         "driver",
-    ).order_by("-travel_date")
+    ).order_by("-created_at", "-pk")
 
     if search:
         bookings = bookings.filter(
@@ -185,12 +186,17 @@ def driver_trips(request):
     # Get trips assigned to this driver
     bookings = Booking.objects.filter(
         driver__user=request.user
+    ).annotate(
+        can_add_fuel=ExpressionWrapper(
+            trip_fuel_eligibility(timezone.localdate()), output_field=BooleanField(),
+        ),
     ).select_related(
         "vehicle",
         "driver"
     ).order_by(
-        "travel_date",
-        "departure_time"
+        "-travel_date",
+        "-departure_time",
+        "-pk",
     )
 
     context = {
@@ -233,10 +239,7 @@ def customer_bookings(request):
             queryset=LoyaltyTransaction.objects.filter(transaction_type__in=["Redeemed", "Reversal"]),
             to_attr="cancellation_points",
         ),
-    ).order_by(
-        "-travel_date",
-        "-departure_time",
-    )
+    ).order_by("-created_at", "-pk")
 
     now = timezone.now()
     for booking in bookings:

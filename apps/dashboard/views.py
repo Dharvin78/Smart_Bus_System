@@ -1,5 +1,5 @@
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -12,6 +12,7 @@ from apps.bookings.models import Booking
 from apps.vehicles.models import Vehicle
 from apps.drivers.models import Driver
 from apps.payments.models import Payment
+from apps.maintenance.models import Maintenance
 
 
 # ==========================================================
@@ -38,11 +39,24 @@ def dashboard(request):
     today = timezone.localdate()
     now = timezone.localtime()
 
+    maintenance_driver_reminders = []
+    if profile.role == "Admin":
+        maintenance_driver_reminders = Maintenance.objects.filter(
+            status="Scheduled",
+            assigned_driver__isnull=True,
+            service_date__gte=today,
+            service_date__lte=today + timedelta(days=3),
+        ).select_related("vehicle").order_by("service_date", "start_time", "pk")
+
     # ======================================================
     # BASIC STATISTICS - ALL TIME
     # ======================================================
 
     total_bookings = Booking.objects.count()
+    month_bookings = Booking.objects.filter(
+        created_at__year=today.year,
+        created_at__month=today.month,
+    ).count()
     total_vehicles = Vehicle.objects.count()
     total_drivers = Driver.objects.count()
 
@@ -351,6 +365,7 @@ def dashboard(request):
 
         # Main KPI cards - all time
         "total_bookings": total_bookings,
+        "month_bookings": month_bookings,
         "total_vehicles": total_vehicles,
         "total_drivers": total_drivers,
 
@@ -367,6 +382,7 @@ def dashboard(request):
         # Bookings
         "upcoming_bookings": upcoming_bookings,
         "recent_bookings": recent_bookings,
+        "maintenance_driver_reminders": maintenance_driver_reminders,
 
         # Fleet status
         "available_vehicles": available_vehicles,
@@ -419,7 +435,7 @@ def customer_dashboard(request):
     bookings = (
         Booking.objects
         .filter(customer__user=request.user)
-        .order_by("-travel_date")
+        .order_by("-created_at", "-pk")
     )
 
     now = timezone.now()
@@ -430,7 +446,7 @@ def customer_dashboard(request):
     for booking in awaiting_payment:
         booking.payment_due_at = booking.payment_deadline or booking.departure_datetime
         booking.payment_expired = booking.payment_due_at <= now
-    awaiting_payment.sort(key=lambda booking: (booking.payment_expired, booking.payment_due_at))
+    awaiting_payment.sort(key=lambda booking: booking.created_at, reverse=True)
 
     context = {
         "total_bookings": bookings.count(),
@@ -471,27 +487,33 @@ def driver_dashboard(request):
     if not profile or profile.role != "Driver":
         raise PermissionDenied("Access denied.")
 
-    bookings = (
+    now = timezone.localtime()
+    next_trip = (
         Booking.objects
-        .filter(driver__user=request.user)
-        .order_by("travel_date")
+        .filter(driver__user=request.user, booking_status="Confirmed")
+        .filter(
+            Q(travel_date__gt=now.date())
+            | Q(travel_date=now.date(), departure_time__gte=now.time())
+        )
+        .select_related("customer", "customer__user")
+        .order_by("travel_date", "departure_time", "pk")
+        .first()
     )
 
-    context = {
-        "total_trips": bookings.count(),
-
-        "upcoming_trips": bookings.filter(
-            booking_status="Confirmed",
-            travel_date__gte=timezone.localdate(),
-        ),
-
-        "completed_trips": bookings.filter(
-            booking_status="Completed"
-        ).count(),
-    }
+    customer_contact = None
+    if next_trip:
+        customer = next_trip.customer
+        customer_contact = customer.phone
+        if not customer_contact and customer.user_id:
+            customer_profile = getattr(customer.user, "profile", None)
+            customer_contact = getattr(customer_profile, "phone", None)
+        customer_contact = customer_contact or customer.email or "Not provided"
 
     return render(
         request,
         "dashboard/driver_dashboard.html",
-        context,
+        {
+            "next_trip": next_trip,
+            "customer_contact": customer_contact,
+        },
     )

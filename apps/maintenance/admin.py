@@ -13,6 +13,7 @@ class MaintenanceAdmin(admin.ModelAdmin):
         "workshop",
         "service_date",
         "next_service_date",
+        "next_service_mileage",
         "cost",
         "status",
     )

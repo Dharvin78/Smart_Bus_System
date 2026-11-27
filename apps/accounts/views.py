@@ -3,7 +3,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.contrib import messages
 
 from django.db.models import Q
@@ -12,13 +14,136 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django.urls import reverse
 from django.utils.crypto import get_random_string
+from django.contrib.auth.hashers import check_password, make_password
+from django.views.decorators.http import require_http_methods
+from django.utils import timezone
+from datetime import timedelta
+import logging
+import secrets
 
-from .models import UserProfile
+from .models import PasswordResetPin, UserProfile
 from .forms import (SignupForm, ProfileForm, CustomPasswordChangeForm, ManageUserForm,)
 from .decorators import role_required
 from django.db import transaction
 from apps.customers.models import Customer
 from apps.drivers.models import Driver
+
+logger = logging.getLogger(__name__)
+PASSWORD_RESET_PIN_LIFETIME = timedelta(minutes=5)
+PASSWORD_RESET_RESEND_DELAY = timedelta(seconds=60)
+PASSWORD_RESET_MAX_ATTEMPTS = 5
+
+
+def _send_password_reset_pin(username):
+    """Issue or resend a short-lived PIN without revealing whether an account exists."""
+    user = User.objects.filter(username=username, is_active=True).first()
+    if not user or not user.email:
+        return "unavailable"
+
+    now = timezone.now()
+    reset_pin, _ = PasswordResetPin.objects.get_or_create(
+        user=user,
+        defaults={
+            "pin_hash": "",
+            "expires_at": now,
+            "last_sent_at": now - PASSWORD_RESET_RESEND_DELAY,
+        },
+    )
+    if now - reset_pin.last_sent_at < PASSWORD_RESET_RESEND_DELAY:
+        return "cooldown"
+
+    pin = f"{secrets.randbelow(1_000_000):06d}"
+    reset_pin.pin_hash = make_password(pin)
+    reset_pin.expires_at = now + PASSWORD_RESET_PIN_LIFETIME
+    reset_pin.last_sent_at = now
+    reset_pin.attempts = 0
+    reset_pin.save(update_fields=["pin_hash", "expires_at", "last_sent_at", "attempts"])
+
+    try:
+        send_mail(
+            subject="Your Smart Bus password reset PIN",
+            message=(
+                f"Your password reset PIN is {pin}. It expires in 5 minutes. "
+                "If you did not request this, you can ignore this email."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except Exception:
+        logger.exception("Could not send a password reset PIN to user %s", user.pk)
+        reset_pin.delete()
+        return "failed"
+    return "sent"
+
+
+@require_http_methods(["GET", "POST"])
+def password_reset_request(request):
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        send_status = _send_password_reset_pin(username) if username else "unavailable"
+        request.session["password_reset_username"] = username
+        request.session["password_reset_send_status"] = send_status
+        return redirect("accounts:password_reset_verify")
+    return render(request, "accounts/password_reset_request.html")
+
+
+@require_http_methods(["GET", "POST"])
+def password_reset_verify(request):
+    username = request.session.get("password_reset_username", "")
+    if not username:
+        return redirect("accounts:password_reset_request")
+
+    if request.method == "POST":
+        action = request.POST.get("action", "verify")
+        if action == "resend":
+            send_status = _send_password_reset_pin(username)
+            request.session["password_reset_send_status"] = send_status
+            return redirect("accounts:password_reset_verify")
+
+        pin = request.POST.get("pin", "").strip()
+        password = request.POST.get("new_password", "")
+        confirm_password = request.POST.get("confirm_password", "")
+        user = User.objects.filter(username=username, is_active=True).first()
+        reset_pin = PasswordResetPin.objects.filter(user=user).first() if user else None
+
+        if not reset_pin:
+            messages.error(request, "The PIN is invalid or expired. Request a new PIN.")
+        elif timezone.now() >= reset_pin.expires_at:
+            reset_pin.delete()
+            messages.error(request, "The PIN has expired. Request a new PIN.")
+        elif reset_pin.attempts >= PASSWORD_RESET_MAX_ATTEMPTS:
+            reset_pin.delete()
+            messages.error(request, "Too many attempts. Request a new PIN.")
+        else:
+            reset_pin.attempts += 1
+            reset_pin.save(update_fields=["attempts"])
+            if not check_password(pin, reset_pin.pin_hash):
+                messages.error(request, "The PIN is incorrect.")
+            elif password != confirm_password:
+                messages.error(request, "The passwords do not match.")
+            else:
+                try:
+                    validate_password(password, user=user)
+                except ValidationError as exc:
+                    for error in exc.messages:
+                        messages.error(request, error)
+                else:
+                    user.set_password(password)
+                    user.save(update_fields=["password"])
+                    reset_pin.delete()
+                    request.session.pop("password_reset_username", None)
+                    messages.success(request, "Your password has been reset. You can now log in.")
+                    return redirect("accounts:login")
+
+    send_status = request.session.pop("password_reset_send_status", None)
+    if send_status == "failed":
+        messages.error(request, "The email service could not send the PIN. Please contact the administrator.")
+    elif send_status == "cooldown":
+        messages.info(request, "Please wait one minute before requesting another PIN.")
+    elif send_status in {"sent", "unavailable"}:
+        messages.info(request, "If an active account uses that username, a PIN has been sent to its registered email. Check your inbox and spam folder.")
+    return render(request, "accounts/password_reset_verify.html", {"username": username})
 
 def login_view(request):
 
@@ -371,6 +496,26 @@ def sync_driver_record(user, cleaned_data):
     )
 
 
+def sync_customer_record(user, cleaned_data):
+    if cleaned_data["role"] != UserProfile.CUSTOMER:
+        return
+
+    Customer.objects.update_or_create(
+        user=user,
+        defaults={
+            "first_name": user.first_name or user.username,
+            "last_name": user.last_name or "",
+            "email": user.email,
+            "phone": None,
+            "address": "",
+            "city": "",
+            "state": "",
+            "postcode": "",
+            "gender": "",
+        },
+    )
+
+
 @login_required
 def user_create(request):
     current_role = request.user.profile.role
@@ -412,6 +557,8 @@ def user_create(request):
 
                     # Create linked Driver record when applicable.
                     sync_driver_record(user, form.cleaned_data)
+                    # Booking features require a linked Customer record.
+                    sync_customer_record(user, form.cleaned_data)
 
                     subject = (
                         "Smart Bus Management System - Account Created"
@@ -451,11 +598,13 @@ Smart Bus Management System
                     )
 
             except Exception:
+                logger.exception("Failed to create user account or send credentials email")
                 messages.error(
                     request,
-                    "The account could not be created. "
-                    "Please check the email configuration "
-                    "or contact the administrator."
+                    "Account creation failed. The account was not saved. "
+                    "Check the server log for the exact error. If it mentions "
+                    "email or SMTP, verify EMAIL_HOST_USER, "
+                    "EMAIL_HOST_PASSWORD, and DEFAULT_FROM_EMAIL."
                 )
             else:
                 messages.success(

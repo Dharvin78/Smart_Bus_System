@@ -43,6 +43,9 @@ def booking_review(request, pk):
     available_vehicles = Vehicle.objects.exclude(
         status="Inactive"
     ).order_by("vehicle_name")
+    suitable_vehicles = available_vehicles.filter(
+        seat_capacity__gte=booking.passenger_count + 2,
+    )
 
     # Exclude drivers who are manually unavailable.
     available_drivers = Driver.objects.exclude(
@@ -53,8 +56,9 @@ def booking_review(request, pk):
 
     approval_form = BookingReviewForm(
         request.POST if action == "approve" else None,
-        vehicle_queryset=available_vehicles,
+        vehicle_queryset=suitable_vehicles,
         driver_queryset=available_drivers,
+        passenger_count=booking.passenger_count,
     )
 
     reject_form = BookingRejectForm(
@@ -254,10 +258,7 @@ def booking_review(request, pk):
                         locked_booking.payment_status = "Pending"
                         locked_booking.approval_time = approved_at
                         locked_booking.payment_deadline = deadline
-                        locked_booking.remarks = (
-                            f"{locked_booking.remarks}\n"
-                            f"Approval notes: {notes}"
-                        ).strip() if notes else locked_booking.remarks
+                        locked_booking.approval_notes = notes
 
                         locked_booking.save()
 
@@ -329,5 +330,6 @@ def booking_review(request, pk):
             "form": approval_form,
             "approval_form": approval_form,
             "reject_form": reject_form,
+            "no_suitable_vehicles": not suitable_vehicles.exists(),
         },
     )

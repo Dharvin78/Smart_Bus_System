@@ -5,6 +5,7 @@ from . import views
 app_name = "fuel"
 
 urlpatterns = [
+    path("trip/<int:booking_id>/refill/", views.add_trip_refill, name="add_trip_refill"),
 
     path(
         "",
@@ -16,12 +17,6 @@ urlpatterns = [
         "add/",
         views.fuel_create,
         name="fuel_create",
-    ),
-
-    path(
-        "edit/<int:pk>/",
-        views.fuel_update,
-        name="fuel_update",
     ),
 
     path(

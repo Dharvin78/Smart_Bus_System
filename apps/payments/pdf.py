@@ -152,6 +152,13 @@ def generate_payment_receipt(payment):
         or "Not provided"
     )
 
+    vehicle = booking.vehicle
+    vehicle_registration = getattr(vehicle, "registration_number", None)
+    vehicle_type = getattr(vehicle, "bus_type", None)
+    driver = booking.driver
+    driver_name = getattr(driver, "full_name", None)
+    driver_contact = getattr(driver, "phone", None)
+
     payment_date = (
         payment.payment_date.strftime("%d %B %Y")
         if payment.payment_date else "Not recorded"
@@ -344,14 +351,37 @@ def generate_payment_receipt(payment):
         ("Passengers", booking.passenger_count),
     ])
 
-    # Customer's booking notes / remarks
-    booking_notes = (
-        getattr(booking, "remarks", None)
-        or "No comments provided"
-    )
+    # Assigned transport details
+    add_section("ASSIGNED VEHICLE AND DRIVER", [
+        ("Vehicle Registration Number", vehicle_registration),
+        ("Vehicle Type", vehicle_type),
+        ("Driver Name", driver_name),
+        ("Driver Contact Number", driver_contact),
+    ])
 
-    add_section("BOOKING NOTES", [
-        ("Customer Comments", booking_notes),
+    story.append(Spacer(1, 8))
+    driver_notice = Table(
+        [[Paragraph(
+            "<b>Customer notice:</b> Please do not disturb or contact the driver directly. "
+            "For trip questions or assistance, contact the Owner/Admin through the official channel.",
+            styles["BodyCustom"],
+        )]],
+        colWidths=[165 * mm],
+    )
+    driver_notice.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#FFF7E6")),
+        ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#F3D08A")),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 9),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+    ]))
+    story.append(driver_notice)
+
+    # Keep customer-provided remarks separate from staff approval notes.
+    add_section("BOOKING COMMENTS", [
+        ("Customer Comments", booking.remarks or "No customer comments provided"),
+        ("Owner/Admin Comments", booking.approval_notes or "No Owner/Admin comments provided"),
     ])
 
     # Footer

@@ -22,6 +22,19 @@
         </a>
     </div>
 
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    {% endfor %}
+
+    {% if no_suitable_vehicles %}
+        <div class="alert alert-warning" role="alert">
+            No vehicle has enough passenger seats for this booking. A bus needs at least
+            {{ booking.passenger_count|add:2 }} total seats because two seats are reserved.
+        </div>
+    {% endif %}
 
     <!-- Booking Information -->
     <div class="card border-0 shadow-sm mb-4">
